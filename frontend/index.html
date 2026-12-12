@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORDO VECTOR — GPU Cluster Job Scheduler</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-mark">OV</div>
+      <div>
+        <h1>ORDO VECTOR</h1>
+        <p class="subtitle">GPU Cluster &amp; Lab Workstation Job Scheduler</p>
+      </div>
+    </div>
+    <div class="topbar-status">
+      <span id="dbBadge" class="pill pill-muted">Checking DB...</span>
+      <span id="schedulerBadge" class="pill pill-idle">Scheduler Idle</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Toast / Feedback Banner -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- MySQL Connection Alert & Quick Reconnect -->
+    <section id="dbBanner" class="card db-banner hidden">
+      <div class="card-header" style="margin-bottom: 10px;">
+        <h2>MySQL Connection</h2>
+        <span id="dbErrorText" class="muted small"></span>
+      </div>
+      <form id="dbReconnectForm" class="form-grid">
+        <label>Host <input name="host" value="localhost" required /></label>
+        <label>Port <input name="port" type="number" value="3306" required /></label>
+        <label>Database <input name="database" value="OrdoVector" required /></label>
+        <label>Username <input name="username" value="root" required /></label>
+        <label>Password <input name="password" type="password" placeholder="MySQL password" /></label>
+        <div style="display:flex; align-items:flex-end;">
+          <button class="btn btn-primary" type="submit" style="width:100%;">Connect MySQL</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- KPI Summary Row -->
+    <section class="kpi-grid" aria-label="Cluster Summary">
+      <div class="kpi-card">
+        <span class="kpi-label">Cluster VRAM Used</span>
+        <strong id="kpiVram" class="kpi-value">0 / 0 GB</strong>
+        <div class="progress-track"><div id="kpiVramBar" class="progress-fill" style="width: 0%"></div></div>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Pending Queue</span>
+        <strong id="kpiPending" class="kpi-value accent-amber">0</strong>
+        <span class="kpi-sub">Sorted by priority &amp; VRAM</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Running</span>
+        <strong id="kpiRunning" class="kpi-value accent-blue">0</strong>
+        <span class="kpi-sub">Active on GPU nodes</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Completed</span>
+        <strong id="kpiCompleted" class="kpi-value accent-green">0</strong>
+        <span class="kpi-sub">Finished successfully</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Failed</span>
+        <strong id="kpiFailed" class="kpi-value accent-red">0</strong>
+        <span class="kpi-sub">OOM / timeout errors</span>
+      </div>
+    </section>
+
+    <!-- Workstations + Scheduler Controls -->
+    <section class="grid-two-wide">
+      <div class="card">
+        <div class="card-header">
+          <h2>GPU Workstations</h2>
+          <span id="wsCount" class="muted">0 nodes</span>
+        </div>
+        <div id="workstationGrid" class="ws-grid"></div>
+      </div>
+
+      <div class="card scheduler-card">
+        <div class="card-header">
+          <h2>Scheduler Controls</h2>
+        </div>
+        <div class="form-row-inline">
+          <label for="workerCount">Worker Threads</label>
+          <input id="workerCount" type="number" min="1" max="8" value="2" />
+        </div>
+        <div class="btn-stack">
+          <button id="btnStartScheduler" class="btn btn-primary" type="button">Start Job Scheduler</button>
+          <button id="btnToggleDb" class="btn btn-secondary" type="button">MySQL Connection Settings</button>
+        </div>
+
+        <h3 class="log-title">Activity Log</h3>
+        <ul id="activityLog" class="activity-log"></ul>
+      </div>
+    </section>
+
+    <!-- Forms Section: Tabs -->
+    <section class="card">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="submitJobTab" type="button" role="tab">Submit Compute Job</button>
+        <button class="tab" data-tab="registerStudentTab" type="button" role="tab">Register Student</button>
+        <button class="tab" data-tab="registerWorkstationTab" type="button" role="tab">Register Workstation</button>
+      </div>
+
+      <!-- Tab 1: Submit Job -->
+      <form id="submitJobForm" class="tab-panel active" data-panel="submitJobTab">
+        <div class="form-grid">
+          <label>
+            Job ID
+            <input name="jobId" placeholder="e.g. J101" required />
+          </label>
+          <label>
+            Student
+            <select name="studentId" id="jobStudentSelect" required></select>
+          </label>
+          <label>
+            Job Name
+            <input name="jobName" placeholder="e.g. LLM_FineTuning" required />
+          </label>
+          <label>
+            Priority Tier
+            <select name="priority" required>
+              <option value="FINAL_YEAR_THESIS">Final Year Thesis (Highest)</option>
+              <option value="LAB_ASSIGNMENT">Lab Assignment (Medium)</option>
+              <option value="PERSONAL_PRACTICE">Personal Practice (Lowest)</option>
+            </select>
+          </label>
+          <label>
+            Required VRAM (GB)
+            <input name="requiredVRAM" type="number" min="1" value="8" required />
+          </label>
+          <label>
+            Execution Time (sec)
+            <input name="executionTime" type="number" min="1" value="3" required />
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Submit Job</button>
+        </div>
+      </form>
+
+      <!-- Tab 2: Register Student -->
+      <form id="registerStudentForm" class="tab-panel" data-panel="registerStudentTab">
+        <div class="form-grid">
+          <label>
+            Student ID
+            <input name="studentId" placeholder="e.g. S105" required />
+          </label>
+          <label>
+            Full Name
+            <input name="studentName" placeholder="e.g. Meera Nair" required />
+          </label>
+          <label>
+            Department
+            <input name="department" placeholder="e.g. CSE (AI)" required />
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Register Student</button>
+        </div>
+      </form>
+
+      <!-- Tab 3: Register Workstation -->
+      <form id="registerWorkstationForm" class="tab-panel" data-panel="registerWorkstationTab">
+        <div class="form-grid">
+          <label>
+            Workstation ID
+            <input name="workstationId" placeholder="e.g. GPU05" required />
+          </label>
+          <label>
+            Node Name
+            <input name="workstationName" placeholder="e.g. Node-Epsilon" required />
+          </label>
+          <label>
+            GPU Model
+            <input name="gpuModel" placeholder="e.g. NVIDIA H100" required />
+          </label>
+          <label>
+            Total VRAM (GB)
+            <input name="totalVRAM" type="number" min="1" value="80" required />
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Register Workstation</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Pending Queue Table -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Pending Queue <span class="muted small">(PriorityQueue order: Priority → Lower VRAM → FIFO)</span></h2>
+        <span id="pendingCount" class="muted">0 queued</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Job ID</th>
+              <th>Student</th>
+              <th>Job Name</th>
+              <th>Priority</th>
+              <th>VRAM</th>
+              <th>Exec</th>
+              <th>Submitted</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="pendingTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- All Jobs / History Table -->
+    <section class="card">
+      <div class="card-header">
+        <h2>All Compute Jobs &amp; History</h2>
+        <div class="filter-group">
+          <label for="statusFilter" class="sr-only">Filter by status</label>
+          <select id="statusFilter">
+            <option value="ALL">All Statuses</option>
+            <option value="PENDING">PENDING</option>
+            <option value="RUNNING">RUNNING</option>
+            <option value="COMPLETED">COMPLETED</option>
+            <option value="FAILED">FAILED</option>
+            <option value="CANCELLED">CANCELLED</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Job ID</th>
+              <th>Student</th>
+              <th>Job Name</th>
+              <th>Priority</th>
+              <th>VRAM</th>
+              <th>Exec</th>
+              <th>Status</th>
+              <th>Assigned Node</th>
+            </tr>
+          </thead>
+          <tbody id="jobsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
