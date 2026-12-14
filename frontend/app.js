@@ -257,6 +257,30 @@ document.getElementById("btnStartScheduler").addEventListener("click", async () 
   }
 });
 
+document.getElementById("btnLoadDemo").addEventListener("click", async () => {
+  try {
+    const res = await apiRequest("/api/demo", { method: "POST", body: "{}" });
+    showToast(
+      `Demo data loaded: +${res.addedStudents} students, +${res.addedWorkstations} workstations, +${res.addedJobs} jobs.`
+    );
+    await refreshState();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+});
+
+document.getElementById("btnConcurrentDemo").addEventListener("click", async () => {
+  try {
+    const res = await apiRequest("/api/demo/concurrent", { method: "POST", body: "{}" });
+    showToast(
+      `Launched 3 StudentSubmissionThreads: +${res.addedJobs} jobs queued (includes OOM & Timeout failure tests).`
+    );
+    await refreshState();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+});
+
 document.getElementById("btnToggleDb").addEventListener("click", () => {
   const banner = document.getElementById("dbBanner");
   const isHidden = banner.classList.toggle("hidden");

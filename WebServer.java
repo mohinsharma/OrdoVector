@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
@@ -71,6 +72,8 @@ public class WebServer {
         server.createContext("/api/workstations", new WorkstationsHandler());
         server.createContext("/api/jobs/cancel", new JobsCancelHandler());
         server.createContext("/api/jobs", new JobsHandler());
+        server.createContext("/api/demo/concurrent", new ConcurrentDemoHandler());
+        server.createContext("/api/demo", new DemoDataHandler());
         server.createContext("/api/scheduler/start", new SchedulerStartHandler());
         server.createContext("/", new StaticFileHandler());
 
@@ -358,6 +361,164 @@ public class WebServer {
             }
             addLog("Cancelled pending job " + jobId + ".");
             sendJson(exchange, 200, "{\"ok\":true}");
+        }
+    }
+
+    static class ConcurrentDemoHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendCorsEmpty(exchange);
+                return;
+            }
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJson(exchange, 405, errorJson("Method not allowed"));
+                return;
+            }
+
+            ensureDemoPrerequisites();
+
+            int nextNum = 201;
+            while (jobManager.getJob("J" + nextNum) != null) {
+                nextNum++;
+            }
+
+            long now = System.currentTimeMillis();
+            List<ComputeJob> b1 = Arrays.asList(
+                    new ComputeJob("J" + nextNum, "S101", "BERT_Sentiment_Analysis", JobPriority.FINAL_YEAR_THESIS, 8, 2, now),
+                    new ComputeJob("J" + (nextNum + 1), "S101", "Diffusion_Art_Gen", JobPriority.PERSONAL_PRACTICE, 6, 2, now + 10)
+            );
+            List<ComputeJob> b2 = Arrays.asList(
+                    new ComputeJob("J" + (nextNum + 2), "S102", "ResNet50_MedicalImaging", JobPriority.FINAL_YEAR_THESIS, 16, 3, now + 5),
+                    new ComputeJob("J" + (nextNum + 3), "S102", "Lab3_MNIST_Classifier", JobPriority.LAB_ASSIGNMENT, 4, 1, now + 15)
+            );
+            List<ComputeJob> b3 = Arrays.asList(
+                    new ComputeJob("J" + (nextNum + 4), "S103", "YOLOv8_TrafficDetection", JobPriority.LAB_ASSIGNMENT, 8, 2, now + 8),
+                    new ComputeJob("J" + (nextNum + 5), "S103", "Extreme_VRAM_Test_Overload", JobPriority.FINAL_YEAR_THESIS, 120, 2, now + 20),
+                    new ComputeJob("J" + (nextNum + 6), "S104", "Long_Timeout_Test", JobPriority.LAB_ASSIGNMENT, 8, 10, now + 25)
+            );
+
+            StudentSubmissionThread t1 = new StudentSubmissionThread("S101", b1, jobManager, databaseManager);
+            StudentSubmissionThread t2 = new StudentSubmissionThread("S102", b2, jobManager, databaseManager);
+            StudentSubmissionThread t3 = new StudentSubmissionThread("S103", b3, jobManager, databaseManager);
+
+            t1.start();
+            t2.start();
+            t3.start();
+            try {
+                t1.join();
+                t2.join();
+                t3.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+
+            addLog("Concurrent threads demo submitted 7 jobs (including 120 GB OOM & 10s Timeout failure tests).");
+            sendJson(exchange, 200, "{\"ok\":true,\"addedJobs\":7,\"pending\":" + jobManager.getPendingCount() + "}");
+        }
+    }
+
+    private static void ensureDemoPrerequisites() {
+        Student[] demoStudents = {
+                new Student("S101", "Aarav Sharma", "CSE (AI Specialization)"),
+                new Student("S102", "Priya Patel", "Data Science & Engg"),
+                new Student("S103", "Rohan Verma", "Electronics & Comm"),
+                new Student("S104", "Ananya Iyer", "Robotics & Automation")
+        };
+        for (Student s : demoStudents) {
+            if (studentManager.registerStudent(s) && databaseManager != null && databaseManager.isDbAvailable()) {
+                databaseManager.saveStudent(s);
+            }
+        }
+        Workstation[] demoNodes = {
+                new Workstation("GPU01", "Node-Alpha", "NVIDIA RTX 4090", 24),
+                new Workstation("GPU02", "Node-Beta", "NVIDIA RTX A6000", 48),
+                new Workstation("GPU03", "Node-Gamma", "NVIDIA RTX 3080", 10),
+                new Workstation("GPU04", "Node-Delta", "NVIDIA A100 Tensor Core", 80)
+        };
+        for (Workstation ws : demoNodes) {
+            if (workstationManager.getWorkstation(ws.getWorkstationId()) == null) {
+                workstationManager.registerWorkstation(ws);
+                if (databaseManager != null && databaseManager.isDbAvailable()) {
+                    databaseManager.saveWorkstation(ws);
+                }
+            }
+        }
+    }
+
+    static class DemoDataHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendCorsEmpty(exchange);
+                return;
+            }
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJson(exchange, 405, errorJson("Method not allowed"));
+                return;
+            }
+
+            int addedStudents = 0;
+            int addedNodes = 0;
+            int addedJobs = 0;
+
+            Student[] demoStudents = {
+                    new Student("S101", "Aarav Sharma", "CSE (AI Specialization)"),
+                    new Student("S102", "Priya Patel", "Data Science & Engg"),
+                    new Student("S103", "Rohan Verma", "Electronics & Comm"),
+                    new Student("S104", "Ananya Iyer", "Robotics & Automation")
+            };
+            for (Student s : demoStudents) {
+                if (studentManager.registerStudent(s)) {
+                    addedStudents++;
+                    if (databaseManager != null && databaseManager.isDbAvailable()) {
+                        databaseManager.saveStudent(s);
+                    }
+                }
+            }
+
+            Workstation[] demoNodes = {
+                    new Workstation("GPU01", "Node-Alpha", "NVIDIA RTX 4090", 24),
+                    new Workstation("GPU02", "Node-Beta", "NVIDIA RTX A6000", 48),
+                    new Workstation("GPU03", "Node-Gamma", "NVIDIA RTX 3080", 10),
+                    new Workstation("GPU04", "Node-Delta", "NVIDIA A100 Tensor Core", 80)
+            };
+            for (Workstation ws : demoNodes) {
+                if (workstationManager.getWorkstation(ws.getWorkstationId()) == null) {
+                    workstationManager.registerWorkstation(ws);
+                    addedNodes++;
+                    if (databaseManager != null && databaseManager.isDbAvailable()) {
+                        databaseManager.saveWorkstation(ws);
+                    }
+                }
+            }
+
+            int nextNum = 101;
+            while (jobManager.getJob("J" + nextNum) != null) {
+                nextNum++;
+            }
+
+            long now = System.currentTimeMillis();
+            ComputeJob[] demoJobs = {
+                    new ComputeJob("J" + nextNum, "S101", "LLM_FineTuning_Llama3", JobPriority.FINAL_YEAR_THESIS, 16, 3, now),
+                    new ComputeJob("J" + (nextNum + 1), "S102", "ResNet50_MedicalImaging", JobPriority.FINAL_YEAR_THESIS, 24, 4, now + 10),
+                    new ComputeJob("J" + (nextNum + 2), "S103", "YOLOv8_TrafficDetection", JobPriority.LAB_ASSIGNMENT, 8, 2, now + 20),
+                    new ComputeJob("J" + (nextNum + 3), "S104", "VisionTransformer_CIFAR", JobPriority.LAB_ASSIGNMENT, 12, 3, now + 30),
+                    new ComputeJob("J" + (nextNum + 4), "S101", "Diffusion_Art_Gen", JobPriority.PERSONAL_PRACTICE, 6, 2, now + 40)
+            };
+            for (ComputeJob job : demoJobs) {
+                if (jobManager.submitJob(job)) {
+                    addedJobs++;
+                    if (databaseManager != null && databaseManager.isDbAvailable()) {
+                        databaseManager.saveJob(job);
+                    }
+                }
+            }
+
+            addLog("Loaded demo data: +" + addedStudents + " student(s), +" + addedNodes + " workstation(s), +" + addedJobs + " job(s).");
+            sendJson(exchange, 200, "{\"ok\":true,\"addedStudents\":" + addedStudents
+                    + ",\"addedWorkstations\":" + addedNodes
+                    + ",\"addedJobs\":" + addedJobs + "}");
         }
     }
 

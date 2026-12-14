@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ORDO VECTOR — GPU Cluster Job Scheduler</title>
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <header class="topbar">
     <div class="brand">
@@ -48,7 +50,9 @@
       <div class="kpi-card">
         <span class="kpi-label">Cluster VRAM Used</span>
         <strong id="kpiVram" class="kpi-value">0 / 0 GB</strong>
-        <div class="progress-track"><div id="kpiVramBar" class="progress-fill" style="width: 0%"></div></div>
+        <div class="progress-track">
+          <div id="kpiVramBar" class="progress-fill" style="width: 0%"></div>
+        </div>
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Pending Queue</span>
@@ -92,6 +96,8 @@
         </div>
         <div class="btn-stack">
           <button id="btnStartScheduler" class="btn btn-primary" type="button">Start Job Scheduler</button>
+          <button id="btnLoadDemo" class="btn btn-secondary" type="button">Load Demo Data</button>
+          <button id="btnConcurrentDemo" class="btn btn-secondary" type="button">Concurrent Threads + Failure Demo (7 Jobs)</button>
           <button id="btnToggleDb" class="btn btn-secondary" type="button">MySQL Connection Settings</button>
         </div>
 
@@ -255,4 +261,5 @@
 
   <script src="app.js"></script>
 </body>
+
 </html>

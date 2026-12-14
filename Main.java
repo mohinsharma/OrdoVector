@@ -3,15 +3,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
 
-/**
- * =====================================================================
- * Main.java
- * =====================================================================
- * Main application class containing the CLI interactive menu and
- * coordinating StudentModule, JobModule, WorkstationModule, and DatabaseModule.
- * 
- * Part of ORDO VECTOR: High-Performance GPU Cluster & Lab Workstation Job Scheduler
- */
+
 
 public class Main {
     private static final Scanner scanner = new Scanner(System.in);
